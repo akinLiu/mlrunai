@@ -59,6 +59,10 @@ func setupTestDatabase() error {
 		return fmt.Errorf("read 002_seed.sql: %w", err)
 	}
 	testSeedSQL = seedSQL
+	weightSQL, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", "003_binding_weight.sql"))
+	if err != nil {
+		return err
+	}
 
 	cfg, err := pgx.ParseConfig(testDBURL)
 	if err != nil {
@@ -81,6 +85,9 @@ func setupTestDatabase() error {
 		return fmt.Errorf("apply 002_seed.sql: %w", err)
 	}
 
+	if _, err := conn.Exec(ctx, string(weightSQL)); err != nil {
+		return fmt.Errorf("apply 003_binding_weight.sql: %w", err)
+	}
 	pool, err := pgxpool.New(ctx, testDBURL)
 	if err != nil {
 		return fmt.Errorf("create pool: %w", err)

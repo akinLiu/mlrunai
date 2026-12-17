@@ -190,6 +190,8 @@ export interface PriceRule {
 }
 
 export interface Binding {
+  weight: number
+  channel_priority: number
   id: string
   channel_id: string
   channel_name: string

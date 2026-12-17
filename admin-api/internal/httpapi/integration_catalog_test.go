@@ -494,7 +494,7 @@ func TestIntegrationBindings(t *testing.T) {
 	if b1.ChannelName != "bind-chan" || b1.SupplierID != sup.ID || b1.SupplierName != "Supplier bind-sup" || b1.SupplierProtocol != "magi2" {
 		t.Fatalf("binding resolved fields = %+v", b1)
 	}
-	if b1.Priority != 0 || !b1.Enabled || !b1.ChannelEnabled || b1.SupplierStatus != "active" {
+	if b1.Weight != 100 || b1.Priority != 0 || !b1.Enabled || !b1.ChannelEnabled || b1.SupplierStatus != "active" {
 		t.Fatalf("binding defaults = %+v", b1)
 	}
 	if b1.CreatedAt.IsZero() {
@@ -511,10 +511,11 @@ func TestIntegrationBindings(t *testing.T) {
 	e.doOK("POST", "/api/admin/versions/"+versionID+"/bindings", token, map[string]any{
 		"channel_id":        ch.ID,
 		"upstream_model_id": "magi-2-upstream-b",
+		"weight":            70,
 		"priority":          5,
 		"enabled":           false,
 	}, http.StatusCreated, &b2)
-	if b2.Priority != 5 || b2.Enabled {
+	if b2.Weight != 70 || b2.Priority != 5 || b2.Enabled {
 		t.Fatalf("b2 = %+v", b2)
 	}
 
@@ -547,6 +548,7 @@ func TestIntegrationBindings(t *testing.T) {
 	var patched BindingDTO
 	e.doOK("PATCH", "/api/admin/bindings/"+b1.ID, token, map[string]any{
 		"upstream_model_id": "magi-2-upstream-v2",
+		"weight":            30,
 		"priority":          3,
 		"enabled":           false,
 	}, http.StatusOK, &patched)
@@ -555,6 +557,10 @@ func TestIntegrationBindings(t *testing.T) {
 	}
 	if patched.ChannelName != "bind-chan" || patched.SupplierName != "Supplier bind-sup" {
 		t.Fatalf("patched binding resolved fields = %+v", patched)
+	}
+	for _, invalid := range []any{0, -1, 10001, 1.5} {
+		e.expectError("PATCH", "/api/admin/bindings/"+b1.ID, token, map[string]any{"weight": invalid}, http.StatusBadRequest, "VALIDATION_ERROR")
+		e.expectError("POST", "/api/admin/versions/"+versionID+"/bindings", token, map[string]any{"channel_id": ch.ID, "upstream_model_id": "invalid", "weight": invalid}, http.StatusBadRequest, "VALIDATION_ERROR")
 	}
 	// PATCH into a duplicate (channel + upstream of b2) → 409 CONFLICT.
 	e.expectError("PATCH", "/api/admin/bindings/"+b1.ID, token, map[string]any{"upstream_model_id": "magi-2-upstream-b"}, http.StatusConflict, "CONFLICT")
@@ -600,7 +606,7 @@ func TestIntegrationBindings(t *testing.T) {
 	if nestedB1 == nil || nestedB2 == nil {
 		t.Fatalf("bindings missing from nested version")
 	}
-	if nestedB1.ChannelEnabled || nestedB1.SupplierStatus != "disabled" || nestedB1.Priority != 3 || nestedB1.Enabled || nestedB1.UpstreamModelID != "magi-2-upstream-v2" {
+	if nestedB1.Weight != 30 || nestedB1.ChannelPriority != ch.Priority || nestedB1.ChannelEnabled || nestedB1.SupplierStatus != "disabled" || nestedB1.Priority != 3 || nestedB1.Enabled || nestedB1.UpstreamModelID != "magi-2-upstream-v2" {
 		t.Fatalf("nested binding 1 = %+v", nestedB1)
 	}
 	if nestedB1.ChannelName != "bind-chan" || nestedB1.SupplierName != "Supplier bind-sup" || nestedB1.SupplierProtocol != "magi2" || nestedB1.ChannelID != ch.ID || nestedB1.SupplierID != sup.ID {

@@ -276,7 +276,7 @@ const filterActive = computed(() => !!filterSupplierId.value)
         </el-select>
         <el-button v-if="filterActive" @click="filterSupplierId = ''; loadChannels()">Clear filter</el-button>
         <span class="toolbar__spacer" />
-        <span class="toolbar__hint">Priority: higher values are preferred when routing tasks.</span>
+        <span class="toolbar__hint">Channel priority breaks ties between bindings. Equal priorities allow weighted traffic sharing.</span>
       </div>
     </div>
 
@@ -444,7 +444,7 @@ const filterActive = computed(() => !!filterSupplierId.value)
               controls-position="right"
               :disabled="saving"
             />
-            <div class="form-hint">Higher wins.</div>
+            <div class="form-hint">Applies across versions. Use the same priority to share traffic.</div>
           </el-form-item>
           <el-form-item label="Timeout (seconds)" :error="shownError('timeout_seconds')">
             <el-input-number

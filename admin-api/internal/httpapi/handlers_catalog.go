@@ -817,14 +817,26 @@ func (s *Server) handlePutPriceRules(c *gin.Context) {
 type bindingCreateInput struct {
 	ChannelID       *string `json:"channel_id"`
 	UpstreamModelID *string `json:"upstream_model_id"`
+	Weight          *int    `json:"weight"`
 	Priority        *int    `json:"priority"`
 	Enabled         *bool   `json:"enabled"`
 }
 
 type bindingPatchInput struct {
 	UpstreamModelID *string `json:"upstream_model_id"`
+	Weight          *int    `json:"weight"`
 	Priority        *int    `json:"priority"`
 	Enabled         *bool   `json:"enabled"`
+}
+
+func bindingWeight(input *int, fallback int) (int, error) {
+	if input == nil {
+		return fallback, nil
+	}
+	if *input < 1 || *input > 10000 {
+		return 0, fmt.Errorf("weight must be between 1 and 10000")
+	}
+	return *input, nil
 }
 
 // handleCreateBinding implements POST /api/admin/versions/:id/bindings.
@@ -879,13 +891,18 @@ func (s *Server) handleCreateBinding(c *gin.Context) {
 		}
 		priority = *in.Priority
 	}
+	weight, err := bindingWeight(in.Weight, 100)
+	if err != nil {
+		writeValidation(c, err.Error())
+		return
+	}
 	enabled := derefBool(in.Enabled, true)
 
 	var id string
 	err = s.pool.QueryRow(ctx, `
-		INSERT INTO model_bindings (model_version_id, channel_id, upstream_model_id, priority, enabled)
-		VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-		versionID, channelID, upstreamModelID, priority, enabled,
+		INSERT INTO model_bindings (model_version_id, channel_id, upstream_model_id, priority, enabled, weight)
+		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+		versionID, channelID, upstreamModelID, priority, enabled, weight,
 	).Scan(&id)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -906,6 +923,7 @@ func (s *Server) handleCreateBinding(c *gin.Context) {
 		"channel_id":        channelID,
 		"upstream_model_id": b.UpstreamModelID,
 		"priority":          b.Priority,
+		"weight":            b.Weight,
 		"enabled":           b.Enabled,
 	})
 	writeData(c, http.StatusCreated, b)
@@ -954,6 +972,14 @@ func (s *Server) handleUpdateBinding(c *gin.Context) {
 			changed = append(changed, "priority")
 		}
 	}
+	weight, err := bindingWeight(in.Weight, cur.Weight)
+	if err != nil {
+		writeValidation(c, err.Error())
+		return
+	}
+	if weight != cur.Weight {
+		changed = append(changed, "weight")
+	}
 	enabled := cur.Enabled
 	if in.Enabled != nil && *in.Enabled != enabled {
 		enabled = *in.Enabled
@@ -962,8 +988,8 @@ func (s *Server) handleUpdateBinding(c *gin.Context) {
 
 	_, err = s.pool.Exec(ctx, `
 		UPDATE model_bindings
-		SET upstream_model_id = $2, priority = $3, enabled = $4, updated_at = now()
-		WHERE id = $1`, cur.ID, upstreamModelID, priority, enabled)
+		SET upstream_model_id = $2, priority = $3, enabled = $4, weight = $5, updated_at = now()
+		WHERE id = $1`, cur.ID, upstreamModelID, priority, enabled, weight)
 	if err != nil {
 		if isUniqueViolation(err) {
 			writeConflict(c, "a binding for this version, channel and upstream model already exists")
@@ -983,6 +1009,7 @@ func (s *Server) handleUpdateBinding(c *gin.Context) {
 		"channel_id":        b.ChannelID,
 		"upstream_model_id": b.UpstreamModelID,
 		"priority":          b.Priority,
+		"weight":            b.Weight,
 		"enabled":           b.Enabled,
 		"fields":            nonNilStrings(changed),
 	})

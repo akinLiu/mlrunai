@@ -18,7 +18,7 @@ go test ./...                                                     # unit tests
 TEST_DATABASE_URL="postgres://mlrunai:mlrunai@localhost:5432/mlrunai_test?sslmode=disable" go test ./...
 ```
 
-Integration tests in `internal/integration` reset the schema of `TEST_DATABASE_URL` by applying `../migrations/001_init.sql` and `002_seed.sql`, and use in-process `httptest` fake upstream providers (OpenAI images, Gemini, async video). They never touch the development database.
+Integration tests in `internal/integration` reset the schema of `TEST_DATABASE_URL` by applying `../migrations/001_init.sql`, `002_seed.sql` and `003_binding_weight.sql`, and use in-process `httptest` fake upstream providers (OpenAI images, Gemini, async video). They never touch the development database.
 
 ## Layout
 

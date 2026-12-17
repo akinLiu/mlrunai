@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -165,6 +166,7 @@ type modelVersionInfo struct {
 }
 
 type bindingChoice struct {
+	Weight          int64
 	BindingID       string
 	ChannelID       string
 	SupplierID      string
@@ -214,22 +216,51 @@ func requiresPrompt(capabilitiesRaw []byte) bool {
 }
 
 func (s *Service) selectBinding(ctx context.Context, q database.DBTX, versionID string) (bindingChoice, error) {
-	var b bindingChoice
-	err := q.QueryRow(ctx, `
-		SELECT b.id::text, b.channel_id::text, c.supplier_id::text, b.upstream_model_id
+	// A binding can override the shared channel tier for this version.
+	rows, err := q.Query(ctx, `
+		SELECT b.id::text, b.channel_id::text, c.supplier_id::text, b.upstream_model_id, b.weight
 		FROM model_bindings b
 		JOIN channels c ON c.id = b.channel_id
 		JOIN suppliers s ON s.id = c.supplier_id
-		WHERE b.model_version_id = $1
-		  AND b.enabled
-		  AND c.enabled
-		  AND s.status = 'active'
-		ORDER BY b.priority DESC, b.created_at ASC, b.id ASC
-		LIMIT 1`, versionID).Scan(&b.BindingID, &b.ChannelID, &b.SupplierID, &b.UpstreamModelID)
-	if errors.Is(err, pgx.ErrNoRows) {
+		WHERE b.model_version_id = $1 AND b.enabled AND c.enabled AND s.status = 'active'
+		ORDER BY b.priority DESC, c.priority DESC
+		FETCH FIRST 1 ROW WITH TIES`, versionID)
+	if err != nil {
+		return bindingChoice{}, err
+	}
+	defer rows.Close()
+	var choices []bindingChoice
+	for rows.Next() {
+		var b bindingChoice
+		if err := rows.Scan(&b.BindingID, &b.ChannelID, &b.SupplierID, &b.UpstreamModelID, &b.Weight); err != nil {
+			return bindingChoice{}, err
+		}
+		choices = append(choices, b)
+	}
+	if err := rows.Err(); err != nil {
+		return bindingChoice{}, err
+	}
+	if len(choices) == 0 {
 		return bindingChoice{}, apperr.ModelUnavailable("No available channel for this model")
 	}
-	return b, err
+	return weightedBinding(choices, rand.Int64N), nil
+}
+
+// Each positive weight owns that many consecutive tickets. The chosen route
+// is persisted on the task so polling and idempotent replays never redraw.
+func weightedBinding(choices []bindingChoice, draw func(int64) int64) bindingChoice {
+	var total int64
+	for _, b := range choices {
+		total += b.Weight
+	}
+	ticket := draw(total)
+	for _, b := range choices {
+		if ticket < b.Weight {
+			return b
+		}
+		ticket -= b.Weight
+	}
+	panic("invalid binding weight or ticket")
 }
 
 // validateInputAssets verifies that every asset id exists, belongs to the user

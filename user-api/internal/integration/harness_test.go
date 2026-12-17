@@ -1,7 +1,7 @@
 // Package integration contains end-to-end tests that run against a real
 // PostgreSQL database. They only execute when TEST_DATABASE_URL is set and are
 // destructive: the public schema is dropped and recreated from
-// migrations/001_init.sql and migrations/002_seed.sql before each test.
+// the shared migrations before each test.
 package integration
 
 import (
@@ -111,7 +111,7 @@ func resetSchema(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 		t.Fatalf("reset schema: %v", err)
 	}
 	root := findRepoRoot(t)
-	for _, name := range []string{"001_init.sql", "002_seed.sql"} {
+	for _, name := range []string{"001_init.sql", "002_seed.sql", "003_binding_weight.sql"} {
 		raw, err := os.ReadFile(filepath.Join(root, "migrations", name))
 		if err != nil {
 			t.Fatalf("read migration %s: %v", name, err)

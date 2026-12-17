@@ -254,6 +254,8 @@ type PriceRuleDTO struct {
 // BindingDTO is one version -> channel/upstream-model mapping with resolved
 // channel and supplier status.
 type BindingDTO struct {
+	Weight           int       `json:"weight"`
+	ChannelPriority  int       `json:"channel_priority"`
 	ID               string    `json:"id"`
 	ModelVersionID   string    `json:"model_version_id"`
 	ChannelID        string    `json:"channel_id"`
@@ -346,7 +348,7 @@ func scanChannel(row scanner) (*ChannelDTO, error) {
 	return &ch, nil
 }
 
-const bindingSelectColumns = `b.id, b.model_version_id, b.channel_id, c.name, c.supplier_id, s.name, s.protocol, b.upstream_model_id, b.priority, b.enabled, c.enabled, s.status, b.created_at`
+const bindingSelectColumns = `b.id, b.model_version_id, b.channel_id, c.name, c.supplier_id, s.name, s.protocol, b.upstream_model_id, b.priority, b.weight, c.priority, b.enabled, c.enabled, s.status, b.created_at`
 
 const bindingFrom = ` FROM model_bindings b JOIN channels c ON c.id = b.channel_id JOIN suppliers s ON s.id = c.supplier_id `
 
@@ -355,7 +357,7 @@ func scanBinding(row scanner) (*BindingDTO, error) {
 	var created time.Time
 	if err := row.Scan(
 		&b.ID, &b.ModelVersionID, &b.ChannelID, &b.ChannelName, &b.SupplierID, &b.SupplierName,
-		&b.SupplierProtocol, &b.UpstreamModelID, &b.Priority, &b.Enabled, &b.ChannelEnabled,
+		&b.SupplierProtocol, &b.UpstreamModelID, &b.Priority, &b.Weight, &b.ChannelPriority, &b.Enabled, &b.ChannelEnabled,
 		&b.SupplierStatus, &created,
 	); err != nil {
 		return nil, err

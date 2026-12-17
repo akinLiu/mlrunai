@@ -5,6 +5,7 @@ import { ArrowRight, Delete, Edit, Plus, PriceTag, Refresh } from '@element-plus
 import * as adminApi from '@/api/admin'
 import { errorMessage, isApiError } from '@/api/http'
 import type { Binding, Channel, ModelItem, ModelVersion, ParamField } from '@/types'
+import { trafficLabel, trafficShares } from '@/utils/routing'
 import { formatUsd } from '@/utils/money'
 import {
   modalityType,
@@ -29,6 +30,16 @@ interface ErrInfo {
 }
 
 const models = ref<ModelItem[]>([])
+const shares = computed(() => {
+  const result = new Map<string, number>()
+  for (const model of models.value) {
+    for (const version of model.versions || []) {
+      if (model.status !== 'active' || version.status !== 'active') continue
+      for (const [id, share] of trafficShares(version.bindings || [])) result.set(id, share)
+    }
+  }
+  return result
+})
 const loading = ref(false)
 const error = ref<ErrInfo | null>(null)
 const actionError = ref<ErrInfo | null>(null)
@@ -251,8 +262,8 @@ async function removeBinding(version: ModelVersion, binding: Binding): Promise<v
       <el-icon><InfoFilled /></el-icon>
       <span>
         A version is <strong>available</strong> to users only when the model and version are <code>active</code> and at
-        least one enabled binding points to an enabled channel under an active supplier. Binding priority breaks ties
-        (higher wins).
+        least one enabled binding points to an enabled channel under an active supplier. The highest binding priority wins, then the highest channel priority.
+        Tied routes share traffic by weight. A supplier’s share is the sum of its active routes.
       </span>
     </div>
 
@@ -443,8 +454,12 @@ async function removeBinding(version: ModelVersion, binding: Binding): Promise<v
                         <span class="meta-label">Upstream model</span>
                         <code class="mono">{{ binding.upstream_model_id }}</code>
                         <span class="binding-sep">·</span>
-                        <span class="meta-label">Priority</span>
+                        <span class="meta-label">Binding priority</span>
                         <span class="mono">{{ binding.priority }}</span>
+                        <span class="meta-label">Channel priority</span>
+                        <span class="mono">{{ binding.channel_priority }}</span>
+                        <span class="meta-label">Weight</span>
+                        <strong class="mono">{{ binding.weight }}</strong>
                       </div>
                       <div class="binding-row__tags">
                         <StatusTag
@@ -459,7 +474,9 @@ async function removeBinding(version: ModelVersion, binding: Binding): Promise<v
                           type="warning"
                           dot
                         />
-                        <StatusTag v-if="!bindingIssue(binding)" label="Eligible for routing" type="success" />
+                        <StatusTag v-if="shares.has(binding.id)" :label="trafficLabel(shares.get(binding.id) ?? 0)"
+                          :type="shares.get(binding.id) ? 'success' : 'info'" />
+                        <StatusTag v-else-if="!bindingIssue(binding)" label="Model or version inactive" type="info" />
                       </div>
                     </div>
                     <div class="binding-row__actions">

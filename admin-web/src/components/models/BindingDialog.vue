@@ -29,6 +29,7 @@ const form = reactive({
   channel_id: '',
   upstream_model_id: '',
   priority: 0,
+  weight: 100,
   enabled: true,
 })
 const saving = ref(false)
@@ -51,11 +52,13 @@ watch(
     if (b) {
       form.channel_id = b.channel_id
       form.upstream_model_id = b.upstream_model_id
+      form.weight = b.weight
       form.priority = Number(b.priority ?? 0)
       form.enabled = !!b.enabled
     } else {
       form.channel_id = ''
       form.upstream_model_id = ''
+      form.weight = 100
       form.priority = 0
       form.enabled = true
     }
@@ -104,6 +107,9 @@ const errors = computed<Record<string, string>>(() => {
   }
   if (!form.upstream_model_id.trim()) e.upstream_model_id = 'Upstream model ID is required.'
   if (!Number.isInteger(Number(form.priority))) e.priority = 'Priority must be a whole number.'
+  if (!Number.isInteger(form.weight) || form.weight < 1 || form.weight > 10000) {
+    e.weight = 'Enter a whole number from 1 to 10,000.'
+  }
   return e
 })
 
@@ -133,6 +139,7 @@ async function submit(): Promise<void> {
       await adminApi.updateBinding(props.binding.id, {
         upstream_model_id: upstream,
         priority,
+        weight: form.weight,
         enabled: form.enabled,
       })
       ElMessage.success('Binding updated.')
@@ -141,6 +148,7 @@ async function submit(): Promise<void> {
         channel_id: form.channel_id,
         upstream_model_id: upstream,
         priority,
+        weight: form.weight,
         enabled: form.enabled,
       })
       const channelName = selectedChannel.value?.name ?? 'channel'
@@ -248,7 +256,12 @@ async function submit(): Promise<void> {
             controls-position="right"
             :disabled="saving"
           />
-          <div class="form-hint">Higher priority bindings are tried first for this version.</div>
+          <div class="form-hint">Highest binding priority wins, then highest channel priority.</div>
+        </el-form-item>
+        <el-form-item label="Traffic weight" :error="fieldError('weight')" required>
+          <el-input-number v-model="form.weight" class="w-full" :min="1" :max="10000"
+            :step="1" step-strictly controls-position="right" :disabled="saving" />
+          <div class="form-hint">At equal priorities, weights of 7 and 3 split new tasks approximately 70% and 30%.</div>
         </el-form-item>
         <el-form-item label="Enabled">
           <div class="switch-row">

@@ -1,6 +1,6 @@
 # admin-api
 
-Admin backend for the MLRun AI platform (Go 1.24, Gin, pgx/v5, raw SQL, JWT). It exposes the `/api/admin/*` contract from `docs/04-接口设计说明书.md` (section 7), reads the shared PostgreSQL schema (`migrations/001_init.sql`, `002_seed.sql`), owns the config tables (suppliers, channels, models, versions, price rules, bindings, settings, audit logs) and proxies user/task mutations to `user-api`'s `/internal/*` API.
+Admin backend for the MLRun AI platform (Go 1.24, Gin, pgx/v5, raw SQL, JWT). It exposes the `/api/admin/*` contract from `docs/04-接口设计说明书.md` (section 7), reads the shared PostgreSQL schema (`migrations/001_init.sql`, `002_seed.sql`, `003_binding_weight.sql`), owns the config tables (suppliers, channels, models, versions, price rules, bindings, settings, audit logs) and proxies user/task mutations to `user-api`'s `/internal/*` API.
 
 ## Layout
 
@@ -49,7 +49,7 @@ TEST_DATABASE_URL="postgres://mlrunai:mlrunai@localhost:5432/mlrunai_admin_test?
   go test ./... -count=1
 ```
 
-Integration tests run sequentially, drop/recreate `public`, apply `../migrations/001_init.sql` and `002_seed.sql`, truncate + re-seed per test, and use an `httptest` fake for user-api.
+Integration tests run sequentially, drop/recreate `public`, apply `../migrations/001_init.sql`, `002_seed.sql` and `003_binding_weight.sql`, truncate + re-seed per test, and use an `httptest` fake for user-api.
 
 ## Endpoints
 

@@ -10,7 +10,7 @@ Single repository with four independently runnable projects plus shared database
 | `admin-api` | Go 1.24 + Gin + pgx/v5 + JWT | 8081 | Admin login, dashboard, users, suppliers, channels, models/versions/bindings/pricing, settings, tasks resolve, ledger, audit logs (sole writer of config tables) |
 | `user-web` | Vue 3 + Vite + TypeScript + Pinia + Element Plus | 5173 | User website (dark studio theme) |
 | `admin-web` | Vue 3 + Vite + TypeScript + Pinia + Element Plus | 5174 | Admin console (light dense UI) |
-| `migrations` | PostgreSQL 16 SQL | — | `001_init.sql` schema + `002_seed.sql` catalog/settings |
+| `migrations` | PostgreSQL 16 SQL | — | Numbered SQL migrations for schema, catalog, settings and routing |
 | `docs` | Markdown | — | `01` requirements, `02` architecture, `03` database, `04` API contract, `05` page prototypes |
 
 ## Architecture summary
@@ -26,6 +26,14 @@ Single repository with four independently runnable projects plus shared database
 - **Supplier API keys** are encrypted with AES-256-GCM (key derived from `CONFIG_ENCRYPTION_KEY` via SHA-256) and only returned masked.
 - **Storage**: `STORAGE_DRIVER=local` (filesystem, default) or `s3` (MinIO/S3). Downloads use HMAC-signed URLs `/api/files/:assetId?exp=&sig=`.
 - **Seed catalog** contains 6 model templates (Google Imagen/Gemini Image, OpenAI GPT Image/DALL-E 3, Happywan, Magi-2) with demo pricing. No suppliers/channels/bindings are seeded — an admin creates them, after which models become `available=true`.
+
+## Supplier routing
+
+Create one channel per supplier in **Channels**. Its enable switch, priority, timeout and per-worker concurrency limit apply across all attached versions. In **Models**, add a binding for each route on the same version. Set the upstream model ID and a weight from 1 to 10,000 (default 100).
+
+Only enabled bindings on enabled channels with active suppliers qualify. The highest binding priority wins, then the highest channel priority. Within that group, weights of 70 and 30 give approximately 70% and 30% of new tasks over time. A supplier’s share is the sum of its active routes. Lower tiers take over when higher tiers have no eligible routes. Timeouts and failures do not trigger duplicate paid submissions.
+
+For an existing database, run `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/003_binding_weight.sql` before upgrading either API. Review tied routes before rollout. Existing bindings now split traffic equally when both priorities match.
 
 ## Prerequisites
 

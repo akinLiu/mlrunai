@@ -119,7 +119,7 @@ function prepareDB() {
   const reset = sh('docker', ['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'mlrunai', '-d', DB_NAME, '-v', 'ON_ERROR_STOP=1', '-c',
     'DROP SCHEMA public CASCADE; CREATE SCHEMA public;']);
   if (reset.status !== 0) throw new Error('schema reset failed: ' + reset.stderr);
-  for (const f of ['migrations/001_init.sql', 'migrations/002_seed.sql']) {
+  for (const f of ['migrations/001_init.sql', 'migrations/002_seed.sql', 'migrations/003_binding_weight.sql']) {
     const sql = fs.readFileSync(path.join(ROOT, f), 'utf8');
     const r = spawnSync('docker', ['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'mlrunai', '-d', DB_NAME, '-v', 'ON_ERROR_STOP=1', '-q'], {
       cwd: ROOT, input: sql, encoding: 'utf8',

@@ -173,6 +173,7 @@ export interface PriceRuleInput {
 }
 
 export interface BindingPayload {
+  weight?: number
   channel_id?: string
   upstream_model_id?: string
   priority?: number
