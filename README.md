@@ -31,10 +31,12 @@ Single repository with four independently runnable projects plus shared database
 
 - Docker (PostgreSQL container; MinIO optional with `--profile s3`)
 - Go 1.24+
-- Node.js 22 (project tested with `/Users/akin/.nvm/versions/node/v22.22.3/bin`)
+- Node.js 22 and npm on your `PATH`. If you use nvm, run `nvm install 22` once and `nvm use 22` in each new shell.
 - Optional: `RESEND_API_KEY` for real verification emails. Without it, in `APP_ENV=development` verification/reset codes are returned in API responses (`dev_verification_code` / `dev_code`) and can be shown by the frontends.
 
 ## Quick start (local)
+
+Run the commands below from the repository root. Start each server in a separate terminal.
 
 1. Copy env file and adjust secrets if needed:
 
@@ -64,9 +66,8 @@ Single repository with four independently runnable projects plus shared database
 4. Run frontends (Node 22):
 
    ```bash
-   export PATH=/Users/akin/.nvm/versions/node/v22.22.3/bin:$PATH
-   cd user-web && npm install && npm run dev     # http://localhost:5173 (proxies /api -> 8080)
-   cd admin-web && npm install && npm run dev    # http://localhost:5174 (proxies /api -> 8081)
+   npm --prefix user-web ci && npm --prefix user-web run dev     # http://localhost:5173 (proxies /api -> 8080)
+   npm --prefix admin-web ci && npm --prefix admin-web run dev    # http://localhost:5174 (proxies /api -> 8081)
    ```
 
 ## First-run walkthrough
@@ -80,15 +81,17 @@ Single repository with four independently runnable projects plus shared database
 
 ## Testing
 
+Start PostgreSQL and install both frontend dependency sets as shown above. Run these checks from the repository root.
+
 ```bash
 # create test databases if missing
 docker compose exec -T postgres psql -U mlrunai -d mlrunai -tAc "SELECT 1 FROM pg_database WHERE datname='mlrunai_test'" | grep -q 1 || docker compose exec -T postgres createdb -U mlrunai mlrunai_test
 docker compose exec -T postgres psql -U mlrunai -d mlrunai -tAc "SELECT 1 FROM pg_database WHERE datname='mlrunai_admin_test'" | grep -q 1 || docker compose exec -T postgres createdb -U mlrunai mlrunai_admin_test
 
-cd user-api  && TEST_DATABASE_URL="postgres://mlrunai:mlrunai@localhost:5432/mlrunai_test?sslmode=disable" go test ./...
-cd admin-api && TEST_DATABASE_URL="postgres://mlrunai:mlrunai@localhost:5432/mlrunai_admin_test?sslmode=disable" go test ./...
-cd user-web  && PATH=/Users/akin/.nvm/versions/node/v22.22.3/bin:$PATH npm test
-cd admin-web && PATH=/Users/akin/.nvm/versions/node/v22.22.3/bin:$PATH npm test
+(cd user-api  && TEST_DATABASE_URL="postgres://mlrunai:mlrunai@localhost:5432/mlrunai_test?sslmode=disable" go test ./...)
+(cd admin-api && TEST_DATABASE_URL="postgres://mlrunai:mlrunai@localhost:5432/mlrunai_admin_test?sslmode=disable" go test ./...)
+npm --prefix user-web test
+npm --prefix admin-web test
 ```
 
 Backend integration tests reset their own test database schema (`mlrunai_test` / `mlrunai_admin_test`) and use fake upstream servers (`httptest`), so they never touch the development database or real providers.
@@ -96,8 +99,10 @@ Backend integration tests reset their own test database schema (`mlrunai_test` /
 Full cross-service acceptance (builds both backends, resets a dedicated `mlrunai_e2e` database, starts both APIs with a fake upstream provider and exercises register/verify, admin catalog, credits, pricing rules, image + async video tasks, refunds, verifying/resolve, Open API keys, ledger and isolation):
 
 ```bash
-PATH=/Users/akin/.nvm/versions/node/v22.22.3/bin:$PATH node scripts/e2e.mjs   # logs: /tmp/mlrunai-e2e/
+node scripts/e2e.mjs
 ```
+
+The script writes logs to `/tmp/mlrunai-e2e/`.
 
 ## Environment variables
 
